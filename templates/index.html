@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Student Attendance System{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container">
+        <div class="hero-content">
+            <h1>Welcome to Student Attendance System</h1>
+            <p class="hero-subtitle">Automated attendance tracking using facial recognition technology</p>
+            <div class="hero-buttons">
+                <a href="{{ url_for('register') }}" class="btn btn-primary">Register Your Face</a>
+                <a href="{{ url_for('attendance') }}" class="btn btn-secondary">Mark Attendance</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="features-section">
+    <div class="container">
+        <h2 class="section-title">Key Features</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">👤</div>
+                <h3>Face Registration</h3>
+                <p>Register your face once and use it for automatic attendance marking</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">✅</div>
+                <h3>Automatic Detection</h3>
+                <p>System automatically recognizes your face and marks attendance</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>Attendance Reports</h3>
+                <p>View detailed attendance history and reports</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔔</div>
+                <h3>Smart Notifications</h3>
+                <p>Get notified if you need to register before marking attendance</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="how-it-works">
+    <div class="container">
+        <h2 class="section-title">How It Works</h2>
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">1</div>
+                <h3>Register Your Face</h3>
+                <p>Go to the registration page and capture your face using your device camera</p>
+            </div>
+            <div class="step">
+                <div class="step-number">2</div>
+                <h3>Mark Attendance</h3>
+                <p>When you arrive at class, simply face the camera to mark your attendance</p>
+            </div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <h3>View Records</h3>
+                <p>Check your attendance history and reports in the dashboard</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

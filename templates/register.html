@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Register Face - Student Attendance System{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="container">
+        <div class="page-header">
+            <h1>Face Registration</h1>
+            <p>Register your face to enable automatic attendance marking</p>
+        </div>
+        
+        <div class="registration-form">
+            <form id="registrationForm">
+                <div class="form-group">
+                    <label for="student_id">Student ID *</label>
+                    <input type="text" id="student_id" name="student_id" required placeholder="Enter your student ID">
+                </div>
+                
+                <div class="form-group">
+                    <label for="name">Full Name *</label>
+                    <input type="text" id="name" name="name" required placeholder="Enter your full name">
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email (Optional)</label>
+                    <input type="email" id="email" name="email" placeholder="Enter your email">
+                </div>
+                
+                <div class="form-group">
+                    <label>Face Capture</label>
+                    <div class="camera-container">
+                        <video id="video" autoplay playsinline></video>
+                        <canvas id="canvas" style="display: none;"></canvas>
+                        <div class="camera-controls">
+                            <button type="button" id="startCamera" class="btn btn-primary">Start Camera</button>
+                            <button type="button" id="captureBtn" class="btn btn-secondary" disabled>Capture Photo</button>
+                            <button type="button" id="retakeBtn" class="btn btn-outline" style="display: none;">Retake</button>
+                        </div>
+                        <div id="preview" class="preview-container" style="display: none;">
+                            <img id="previewImage" alt="Preview">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Register Face</button>
+                </div>
+            </form>
+            
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let stream = null;
+let capturedImage = null;
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const startCameraBtn = document.getElementById('startCamera');
+const captureBtn = document.getElementById('captureBtn');
+const retakeBtn = document.getElementById('retakeBtn');
+const preview = document.getElementById('preview');
+const previewImage = document.getElementById('previewImage');
+const submitBtn = document.getElementById('submitBtn');
+const form = document.getElementById('registrationForm');
+const messageDiv = document.getElementById('message');
+
+function showMessage(text, type = 'info') {
+    messageDiv.textContent = text;
+    messageDiv.className = `message message-${type}`;
+    messageDiv.style.display = 'block';
+    setTimeout(() => {
+        messageDiv.style.display = 'none';
+    }, 5000);
+}
+
+startCameraBtn.addEventListener('click', async () => {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                facingMode: 'user',
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            } 
+        });
+        video.srcObject = stream;
+        startCameraBtn.disabled = true;
+        captureBtn.disabled = false;
+        showMessage('Camera started. Position your face in the frame.', 'success');
+    } catch (err) {
+        showMessage('Error accessing camera: ' + err.message, 'error');
+    }
+});
+
+captureBtn.addEventListener('click', () => {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    
+    capturedImage = canvas.toDataURL('image/jpeg');
+    previewImage.src = capturedImage;
+    preview.style.display = 'block';
+    captureBtn.style.display = 'none';
+    retakeBtn.style.display = 'inline-block';
+    submitBtn.disabled = false;
+    
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+    video.style.display = 'none';
+});
+
+retakeBtn.addEventListener('click', () => {
+    preview.style.display = 'none';
+    captureBtn.style.display = 'inline-block';
+    retakeBtn.style.display = 'none';
+    submitBtn.disabled = true;
+    capturedImage = null;
+    video.style.display = 'block';
+    startCameraBtn.disabled = false;
+    startCameraBtn.click();
+});
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    if (!capturedImage) {
+        showMessage('Please capture your face first', 'error');
+        return;
+    }
+    
+    const formData = {
+        student_id: document.getElementById('student_id').value,
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        image: capturedImage
+    };
+    
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Registering...';
+    
+    try {
+        const response = await fetch('/register', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showMessage(data.message, 'success');
+            form.reset();
+            preview.style.display = 'none';
+            capturedImage = null;
+            submitBtn.disabled = true;
+            captureBtn.style.display = 'inline-block';
+            retakeBtn.style.display = 'none';
+            video.style.display = 'block';
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        } else {
+            showMessage(data.message, 'error');
+        }
+    } catch (err) {
+        showMessage('Error: ' + err.message, 'error');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Register Face';
+    }
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+});
+</script>
+{% endblock %}

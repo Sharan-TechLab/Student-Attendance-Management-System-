@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Mark Attendance - Student Attendance System{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="container">
+        <div class="page-header">
+            <h1>Mark Attendance</h1>
+            <p>Position your face in front of the camera to mark your attendance</p>
+        </div>
+        
+        <div class="attendance-container">
+            <div class="camera-section">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+                <div class="camera-controls">
+                    <button type="button" id="startCamera" class="btn btn-primary">Start Camera</button>
+                    <button type="button" id="markAttendance" class="btn btn-success" disabled>Mark Attendance</button>
+                </div>
+            </div>
+            
+            <div id="message" class="message"></div>
+            
+            <div id="attendanceResult" class="attendance-result" style="display: none;">
+                <div class="result-content">
+                    <h3 id="resultTitle"></h3>
+                    <p id="resultMessage"></p>
+                    <p id="resultTime"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Unregistered Student Modal -->
+<div id="unregisteredModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>⚠️ Registration Required</h2>
+        </div>
+        <div class="modal-body">
+            <p id="modalMessage">Please register your face first to mark attendance.</p>
+        </div>
+        <div class="modal-footer">
+            <a href="{{ url_for('register') }}" class="btn btn-primary">Go to Registration</a>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let stream = null;
+let isProcessing = false;
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const startCameraBtn = document.getElementById('startCamera');
+const markAttendanceBtn = document.getElementById('markAttendance');
+const messageDiv = document.getElementById('message');
+const attendanceResult = document.getElementById('attendanceResult');
+const unregisteredModal = document.getElementById('unregisteredModal');
+
+function showMessage(text, type = 'info') {
+    messageDiv.textContent = text;
+    messageDiv.className = `message message-${type}`;
+    messageDiv.style.display = 'block';
+}
+
+function hideMessage() {
+    messageDiv.style.display = 'none';
+}
+
+function showResult(title, message, time = '') {
+    document.getElementById('resultTitle').textContent = title;
+    document.getElementById('resultMessage').textContent = message;
+    document.getElementById('resultTime').textContent = time;
+    attendanceResult.style.display = 'block';
+    attendanceResult.className = 'attendance-result success';
+}
+
+function showErrorResult(title, message) {
+    document.getElementById('resultTitle').textContent = title;
+    document.getElementById('resultMessage').textContent = message;
+    document.getElementById('resultTime').textContent = '';
+    attendanceResult.style.display = 'block';
+    attendanceResult.className = 'attendance-result error';
+}
+
+function closeModal() {
+    unregisteredModal.style.display = 'none';
+}
+
+startCameraBtn.addEventListener('click', async () => {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                facingMode: 'user',
+                width: { ideal: 640 },
+                height: { ideal: 480 }
+            } 
+        });
+        video.srcObject = stream;
+        startCameraBtn.disabled = true;
+        markAttendanceBtn.disabled = false;
+        showMessage('Camera started. Click "Mark Attendance" when ready.', 'success');
+    } catch (err) {
+        showMessage('Error accessing camera: ' + err.message, 'error');
+    }
+});
+
+markAttendanceBtn.addEventListener('click', async () => {
+    if (isProcessing) return;
+    
+    isProcessing = true;
+    markAttendanceBtn.disabled = true;
+    markAttendanceBtn.textContent = 'Processing...';
+    hideMessage();
+    attendanceResult.style.display = 'none';
+    
+    try {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+        
+        const imageData = canvas.toDataURL('image/jpeg');
+        
+        const response = await fetch('/attendance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ image: imageData })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.already_marked) {
+                showResult('Attendance Already Marked', `Hello ${data.student_name}! Your attendance was already marked for today.`, '');
+            } else {
+                showResult('Attendance Marked!', `Hello ${data.student_name}! Your attendance has been recorded.`, `Time: ${data.time}`);
+            }
+        } else {
+            if (data.unregistered) {
+                unregisteredModal.style.display = 'block';
+                document.getElementById('modalMessage').textContent = data.message;
+            } else {
+                showErrorResult('Error', data.message);
+            }
+        }
+    } catch (err) {
+        showErrorResult('Error', 'Failed to mark attendance: ' + err.message);
+    } finally {
+        isProcessing = false;
+        markAttendanceBtn.disabled = false;
+        markAttendanceBtn.textContent = 'Mark Attendance';
+    }
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+});
+</script>
+{% endblock %}

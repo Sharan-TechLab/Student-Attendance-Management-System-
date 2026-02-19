@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Student Attendance System{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="container">
+        <div class="page-header">
+            <h1>Attendance Dashboard</h1>
+            <p>View attendance records and statistics</p>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-info">
+                    <h3>{{ total_students }}</h3>
+                    <p>Total Students</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-info">
+                    <h3>{{ present_today }}</h3>
+                    <p>Present Today</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📅</div>
+                <div class="stat-info">
+                    <h3>{{ today_attendance|length }}</h3>
+                    <p>Attendance Records Today</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="dashboard-section">
+            <h2 class="section-title">Today's Attendance</h2>
+            {% if today_attendance %}
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in today_attendance %}
+                        <tr>
+                            <td>{{ record.student_id }}</td>
+                            <td>{{ record.name }}</td>
+                            <td>{{ record.email or '-' }}</td>
+                            <td>{{ record.time }}</td>
+                            <td><span class="badge badge-success">{{ record.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>No attendance records for today yet.</p>
+            </div>
+            {% endif %}
+        </div>
+        
+        <div class="dashboard-section">
+            <h2 class="section-title">Registered Students</h2>
+            {% if all_students %}
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Registered Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in all_students %}
+                        <tr>
+                            <td>{{ student.student_id }}</td>
+                            <td>{{ student.name }}</td>
+                            <td>{{ student.email or '-' }}</td>
+                            <td>{{ student.registered_at }}</td>
+                            <td>
+                                <button class="btn-delete" onclick="deleteStudent('{{ student.student_id }}', '{{ student.name }}')">Remove</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>No students registered yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Message Alert Modal -->
+<div id="messageModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="messageTitle">Message</h2>
+            <span class="close" onclick="closeModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p id="messageText"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-primary" onclick="closeModal()">OK</button>
+        </div>
+    </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div id="confirmModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Confirm Delete</h2>
+            <span class="close" onclick="closeConfirmModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p id="confirmText"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+            <button class="btn-danger" onclick="confirmDelete()">Delete</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let studentToDelete = null;
+
+    function showMessage(title, message, isError = false) {
+        document.getElementById('messageTitle').textContent = title;
+        document.getElementById('messageText').textContent = message;
+        const modal = document.getElementById('messageModal');
+        modal.classList.add('show');
+        
+        // Auto-close after 3 seconds
+        setTimeout(() => {
+            modal.classList.remove('show');
+            location.reload(); // Refresh to update the table
+        }, 3000);
+    }
+
+    function closeModal() {
+        document.getElementById('messageModal').classList.remove('show');
+    }
+
+    function closeConfirmModal() {
+        document.getElementById('confirmModal').classList.remove('show');
+        studentToDelete = null;
+    }
+
+    function deleteStudent(studentId, studentName) {
+        studentToDelete = studentId;
+        document.getElementById('confirmText').textContent = `Are you sure you want to remove ${studentName} from the database? This action cannot be undone.`;
+        document.getElementById('confirmModal').classList.add('show');
+    }
+
+    function confirmDelete() {
+        if (!studentToDelete) return;
+
+        closeConfirmModal();
+
+        fetch(`/api/delete_student/${studentToDelete}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showMessage('Success', data.message, false);
+            } else {
+                showMessage('Error', data.message, true);
+            }
+        })
+        .catch(error => {
+            showMessage('Error', 'Failed to delete student: ' + error.message, true);
+        });
+    }
+
+    // Close modal when clicking outside of it
+    window.onclick = function(event) {
+        const messageModal = document.getElementById('messageModal');
+        const confirmModal = document.getElementById('confirmModal');
+        
+        if (event.target === messageModal) {
+            messageModal.classList.remove('show');
+        }
+        if (event.target === confirmModal) {
+            closeConfirmModal();
+        }
+    }
+</script>
+{% endblock %}
